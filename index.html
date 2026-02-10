@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA Matchup Analyzer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0e1a;
+            --surface: #141829;
+            --surface2: #1c2038;
+            --border: #2a2f4a;
+            --text: #e4e6f0;
+            --text-dim: #8b8fa8;
+            --accent: #4a7cff;
+            --accent-glow: rgba(74, 124, 255, 0.15);
+            --green: #34d399;
+            --red: #f87171;
+            --orange: #fbbf24;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        header h1 span { color: var(--accent); }
+
+        .api-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .api-section input {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            width: 260px;
+        }
+
+        .api-section input::placeholder { color: var(--text-dim); }
+
+        .api-section button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .api-section button:hover { opacity: 0.9; }
+        .api-status { font-size: 0.8rem; color: var(--text-dim); }
+        .api-status.connected { color: var(--green); }
+        .api-status.error { color: var(--red); }
+
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* Matchup Selector */
+        .matchup-selector {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .matchup-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .team-select-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .team-select-group label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+
+        .team-select-group select {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+
+        .vs-badge {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--text-dim);
+            padding-top: 20px;
+        }
+
+        .season-group {
+            min-width: 140px;
+        }
+
+        .season-group label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+
+        .season-group select {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+
+        .analyze-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 28px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.2s;
+        }
+
+        .analyze-btn:hover { box-shadow: 0 0 20px var(--accent-glow); transform: translateY(-1px); }
+        .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-dim);
+        }
+
+        .loading .spinner {
+            width: 36px; height: 36px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Game Summary */
+        .games-summary {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+        }
+
+        .games-summary h2 {
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+        }
+
+        .record-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .record-fill {
+            flex: 1;
+            height: 8px;
+            background: var(--red);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .record-fill-inner {
+            height: 100%;
+            background: var(--green);
+            border-radius: 4px;
+            transition: width 0.5s;
+        }
+
+        .record-text {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        .game-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .game-chip {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .game-chip:hover { border-color: var(--accent); }
+        .game-chip.win { border-left: 3px solid var(--green); }
+        .game-chip.loss { border-left: 3px solid var(--red); }
+        .game-chip .score { font-weight: 700; }
+        .game-chip .date { color: var(--text-dim); margin-left: 6px; }
+
+        /* Stats Tables */
+        .stats-section {
+            margin-bottom: 24px;
+        }
+
+        .stats-section h2 {
+            font-size: 1.1rem;
+            margin-bottom: 4px;
+        }
+
+        .stats-section .subtitle {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+
+        .tab-row {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 12px;
+        }
+
+        .tab-btn {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .stats-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        .stats-table th {
+            background: var(--surface2);
+            padding: 10px 12px;
+            text-align: right;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-dim);
+            white-space: nowrap;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .stats-table th:hover { color: var(--accent); }
+        .stats-table th.sorted { color: var(--accent); }
+        .stats-table th.sorted::after { content: " ▼"; font-size: 0.6rem; }
+        .stats-table th:first-child { text-align: left; position: sticky; left: 0; background: var(--surface2); z-index: 1; }
+
+        .stats-table td {
+            padding: 8px 12px;
+            text-align: right;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .stats-table td:first-child {
+            text-align: left;
+            font-weight: 600;
+            position: sticky;
+            left: 0;
+            background: var(--surface);
+            z-index: 1;
+        }
+
+        .stats-table tbody tr:hover td { background: var(--surface2); }
+        .stats-table tbody tr:hover td:first-child { background: var(--surface2); }
+
+        .stats-table .highlight { color: var(--accent); font-weight: 700; }
+
+        /* Game Detail Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 900px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .modal-header h3 { font-size: 1.1rem; }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .modal-close:hover { color: var(--text); }
+
+        /* Setup Guide */
+        .setup-guide {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 32px;
+            text-align: center;
+            max-width: 600px;
+            margin: 60px auto;
+        }
+
+        .setup-guide h2 { margin-bottom: 16px; font-size: 1.3rem; }
+        .setup-guide p { color: var(--text-dim); margin-bottom: 16px; line-height: 1.6; }
+
+        .setup-guide ol {
+            text-align: left;
+            margin: 16px 0;
+            padding-left: 24px;
+        }
+
+        .setup-guide ol li {
+            margin-bottom: 10px;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        .setup-guide a { color: var(--accent); text-decoration: none; }
+        .setup-guide a:hover { text-decoration: underline; }
+
+        .setup-guide code {
+            background: var(--surface2);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .matchup-row { flex-direction: column; }
+            .vs-badge { padding-top: 0; }
+            header { flex-direction: column; gap: 12px; }
+            .api-section { width: 100%; }
+            .api-section input { flex: 1; }
+        }
+
+        .error-msg {
+            background: rgba(248, 113, 113, 0.1);
+            border: 1px solid var(--red);
+            border-radius: 8px;
+            padding: 12px 16px;
+            color: var(--red);
+            margin-bottom: 16px;
+        }
+
+        .games-count {
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1><span>NBA</span> Matchup Analyzer</h1>
+    <div class="api-section">
+        <input type="text" id="apiKey" placeholder="Paste your balldontlie API key..." />
+        <button onclick="connectApi()">Connect</button>
+        <span class="api-status" id="apiStatus">Not connected</span>
+    </div>
+</header>
+
+<div class="main-container">
+    <div id="setupGuide" class="setup-guide">
+        <h2>Get Started</h2>
+        <p>This tool uses the <a href="https://www.balldontlie.io" target="_blank">balldontlie API</a> to fetch real NBA historical data.</p>
+        <ol>
+            <li>Go to <a href="https://app.balldontlie.io" target="_blank">app.balldontlie.io</a> and create a free account</li>
+            <li>Copy your API key from the dashboard</li>
+            <li>Paste it in the field above and click <strong>Connect</strong></li>
+        </ol>
+        <p>The free tier gives you enough requests to analyze any matchup.</p>
+    </div>
+
+    <div id="appContent" style="display:none;">
+        <div class="matchup-selector">
+            <div class="matchup-row">
+                <div class="team-select-group">
+                    <label>Team 1</label>
+                    <select id="team1"></select>
+                </div>
+                <div class="vs-badge">VS</div>
+                <div class="team-select-group">
+                    <label>Team 2</label>
+                    <select id="team2"></select>
+                </div>
+                <div class="season-group">
+                    <label>Season</label>
+                    <select id="season"></select>
+                </div>
+            </div>
+            <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">Analyze Matchup</button>
+        </div>
+
+        <div id="results"></div>
+    </div>
+</div>
+
+<!-- Game Detail Modal -->
+<div class="modal-overlay" id="gameModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalTitle">Game Detail</h3>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div id="modalBody"></div>
+    </div>
+</div>
+
+<script>
+    let API_KEY = '';
+    let TEAMS = [];
+    let cachedGameStats = {};
+
+    // ---- API Layer ----
+    async function apiFetch(endpoint, params = {}) {
+        const url = new URL('https://api.balldontlie.io/v1' + endpoint);
+        for (const [k, v] of Object.entries(params)) {
+            if (Array.isArray(v)) v.forEach(val => url.searchParams.append(k, val));
+            else url.searchParams.append(k, v);
+        }
+        const res = await fetch(url.toString(), {
+            headers: { 'Authorization': API_KEY }
+        });
+        if (!res.ok) {
+            const text = await res.text();
+            throw new Error(`API error ${res.status}: ${text}`);
+        }
+        return res.json();
+    }
+
+    // Fetch all pages for a paginated endpoint
+    async function apiFetchAll(endpoint, params = {}) {
+        let allData = [];
+        let cursor = null;
+        params['per_page'] = '100';
+        do {
+            const p = { ...params };
+            if (cursor) p['cursor'] = cursor;
+            const json = await apiFetch(endpoint, p);
+            allData = allData.concat(json.data);
+            cursor = json.meta && json.meta.next_cursor ? String(json.meta.next_cursor) : null;
+        } while (cursor);
+        return allData;
+    }
+
+    // ---- Connect ----
+    async function connectApi() {
+        API_KEY = document.getElementById('apiKey').value.trim();
+        const status = document.getElementById('apiStatus');
+        if (!API_KEY) {
+            status.textContent = 'Enter a key';
+            status.className = 'api-status error';
+            return;
+        }
+        status.textContent = 'Connecting...';
+        status.className = 'api-status';
+        try {
+            const json = await apiFetch('/teams');
+            TEAMS = json.data.sort((a, b) => a.full_name.localeCompare(b.full_name));
+            status.textContent = 'Connected';
+            status.className = 'api-status connected';
+            localStorage.setItem('bdl_api_key', API_KEY);
+            showApp();
+        } catch (e) {
+            status.textContent = 'Failed: ' + e.message;
+            status.className = 'api-status error';
+        }
+    }
+
+    function showApp() {
+        document.getElementById('setupGuide').style.display = 'none';
+        document.getElementById('appContent').style.display = 'block';
+        populateTeams();
+        populateSeasons();
+    }
+
+    function populateTeams() {
+        const t1 = document.getElementById('team1');
+        const t2 = document.getElementById('team2');
+        t1.innerHTML = '';
+        t2.innerHTML = '';
+        TEAMS.forEach(t => {
+            const o1 = new Option(`${t.abbreviation} - ${t.full_name}`, t.id);
+            const o2 = new Option(`${t.abbreviation} - ${t.full_name}`, t.id);
+            t1.add(o1);
+            t2.add(o2);
+        });
+        // Default: GSW and LAL
+        const gsw = TEAMS.find(t => t.abbreviation === 'GSW');
+        const lal = TEAMS.find(t => t.abbreviation === 'LAL');
+        if (gsw) t1.value = gsw.id;
+        if (lal) t2.value = lal.id;
+    }
+
+    function populateSeasons() {
+        const sel = document.getElementById('season');
+        sel.innerHTML = '';
+        const currentYear = new Date().getFullYear();
+        // NBA seasons: 2024 means 2024-2025 season
+        for (let y = currentYear; y >= 2015; y--) {
+            sel.add(new Option(`${y}-${y + 1}`, y));
+        }
+    }
+
+    // ---- Analyze ----
+    async function analyze() {
+        const team1Id = document.getElementById('team1').value;
+        const team2Id = document.getElementById('team2').value;
+        const season = document.getElementById('season').value;
+        const resultsDiv = document.getElementById('results');
+
+        if (team1Id === team2Id) {
+            resultsDiv.innerHTML = '<div class="error-msg">Please select two different teams.</div>';
+            return;
+        }
+
+        const team1 = TEAMS.find(t => t.id == team1Id);
+        const team2 = TEAMS.find(t => t.id == team2Id);
+
+        const btn = document.getElementById('analyzeBtn');
+        btn.disabled = true;
+        btn.textContent = 'Loading...';
+        resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Fetching games between ' + team1.abbreviation + ' and ' + team2.abbreviation + '...</div>';
+
+        try {
+            // Fetch games between these two teams for the season
+            const games = await apiFetchAll('/games', {
+                'team_ids[]': [team1Id, team2Id],
+                'seasons[]': [season]
+            });
+
+            // Filter to only games where BOTH teams played each other
+            const matchups = games.filter(g =>
+                (g.home_team.id == team1Id && g.visitor_team.id == team2Id) ||
+                (g.home_team.id == team2Id && g.visitor_team.id == team1Id)
+            );
+
+            if (matchups.length === 0) {
+                resultsDiv.innerHTML = '<div class="error-msg">No games found between ' + team1.full_name + ' and ' + team2.full_name + ' in the ' + season + '-' + (parseInt(season) + 1) + ' season.</div>';
+                btn.disabled = false;
+                btn.textContent = 'Analyze Matchup';
+                return;
+            }
+
+            resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Fetching player stats for ' + matchups.length + ' game(s)...</div>';
+
+            // Fetch stats for all matchup games
+            const gameIds = matchups.map(g => g.id);
+            const allStats = await apiFetchAll('/stats', {
+                'game_ids[]': gameIds.map(String)
+            });
+
+            // Store for modal
+            cachedGameStats = {};
+            matchups.forEach(g => { cachedGameStats[g.id] = g; });
+
+            // Compute averages per player for each team
+            const team1Stats = computePlayerAverages(allStats, team1Id);
+            const team2Stats = computePlayerAverages(allStats, team2Id);
+
+            // Compute records
+            let team1Wins = 0, team2Wins = 0;
+            matchups.forEach(g => {
+                const t1IsHome = g.home_team.id == team1Id;
+                const t1Score = t1IsHome ? g.home_team_score : g.visitor_team_score;
+                const t2Score = t1IsHome ? g.visitor_team_score : g.home_team_score;
+                if (t1Score > t2Score) team1Wins++;
+                else team2Wins++;
+            });
+
+            // Render
+            resultsDiv.innerHTML = renderResults(team1, team2, matchups, team1Wins, team2Wins, team1Stats, team2Stats, season);
+            btn.disabled = false;
+            btn.textContent = 'Analyze Matchup';
+
+        } catch (e) {
+            resultsDiv.innerHTML = '<div class="error-msg">Error: ' + e.message + '</div>';
+            btn.disabled = false;
+            btn.textContent = 'Analyze Matchup';
+        }
+    }
+
+    function computePlayerAverages(allStats, teamId) {
+        const players = {};
+        allStats.forEach(s => {
+            if (s.team.id != teamId) return;
+            if (!s.min || s.min === '00' || s.min === '0' || s.min === '') return;
+            const pid = s.player.id;
+            if (!players[pid]) {
+                players[pid] = {
+                    name: s.player.first_name + ' ' + s.player.last_name,
+                    position: s.player.position || '-',
+                    games: 0,
+                    totals: { min: 0, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, turnover: 0, pf: 0,
+                              fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, plus_minus: 0 },
+                    gameLog: []
+                };
+            }
+            const p = players[pid];
+            p.games++;
+            const mins = parseMinutes(s.min);
+            p.totals.min += mins;
+            p.totals.pts += s.pts || 0;
+            p.totals.reb += s.reb || 0;
+            p.totals.ast += s.ast || 0;
+            p.totals.stl += s.stl || 0;
+            p.totals.blk += s.blk || 0;
+            p.totals.turnover += s.turnover || 0;
+            p.totals.pf += s.pf || 0;
+            p.totals.fgm += s.fgm || 0;
+            p.totals.fga += s.fga || 0;
+            p.totals.fg3m += s.fg3m || 0;
+            p.totals.fg3a += s.fg3a || 0;
+            p.totals.ftm += s.ftm || 0;
+            p.totals.fta += s.fta || 0;
+            p.totals.plus_minus += s.plus_minus || 0;
+            p.gameLog.push({
+                date: s.game.date,
+                pts: s.pts, reb: s.reb, ast: s.ast, stl: s.stl, blk: s.blk,
+                min: s.min, fgm: s.fgm, fga: s.fga, fg3m: s.fg3m, fg3a: s.fg3a,
+                ftm: s.ftm, fta: s.fta, turnover: s.turnover, plus_minus: s.plus_minus
+            });
+        });
+
+        // Compute averages
+        return Object.values(players).map(p => {
+            const g = p.games;
+            return {
+                name: p.name,
+                position: p.position,
+                gp: g,
+                min: (p.totals.min / g).toFixed(1),
+                pts: (p.totals.pts / g).toFixed(1),
+                reb: (p.totals.reb / g).toFixed(1),
+                ast: (p.totals.ast / g).toFixed(1),
+                stl: (p.totals.stl / g).toFixed(1),
+                blk: (p.totals.blk / g).toFixed(1),
+                tov: (p.totals.turnover / g).toFixed(1),
+                pf: (p.totals.pf / g).toFixed(1),
+                fgm: (p.totals.fgm / g).toFixed(1),
+                fga: (p.totals.fga / g).toFixed(1),
+                fg_pct: p.totals.fga > 0 ? (p.totals.fgm / p.totals.fga * 100).toFixed(1) : '0.0',
+                fg3m: (p.totals.fg3m / g).toFixed(1),
+                fg3a: (p.totals.fg3a / g).toFixed(1),
+                fg3_pct: p.totals.fg3a > 0 ? (p.totals.fg3m / p.totals.fg3a * 100).toFixed(1) : '0.0',
+                ftm: (p.totals.ftm / g).toFixed(1),
+                fta: (p.totals.fta / g).toFixed(1),
+                ft_pct: p.totals.fta > 0 ? (p.totals.ftm / p.totals.fta * 100).toFixed(1) : '0.0',
+                plus_minus: (p.totals.plus_minus / g).toFixed(1),
+                gameLog: p.gameLog
+            };
+        }).sort((a, b) => parseFloat(b.pts) - parseFloat(a.pts));
+    }
+
+    function parseMinutes(minStr) {
+        if (!minStr) return 0;
+        const str = String(minStr);
+        if (str.includes(':')) {
+            const [m, s] = str.split(':');
+            return parseInt(m) + parseInt(s) / 60;
+        }
+        return parseFloat(str) || 0;
+    }
+
+    // ---- Rendering ----
+    function renderResults(team1, team2, games, t1Wins, t2Wins, t1Stats, t2Stats, season) {
+        const t1Pct = games.length > 0 ? (t1Wins / games.length * 100) : 0;
+        let html = '';
+
+        // Game Summary
+        html += `<div class="games-summary">
+            <h2>${team1.abbreviation} vs ${team2.abbreviation} &mdash; ${season}-${parseInt(season)+1} Season</h2>
+            <div class="games-count">${games.length} game(s) played</div>
+            <div class="record-bar" style="margin-top:12px;">
+                <span class="record-text" style="color:var(--green)">${team1.abbreviation} ${t1Wins}W</span>
+                <div class="record-fill"><div class="record-fill-inner" style="width:${t1Pct}%"></div></div>
+                <span class="record-text" style="color:var(--red)">${team2.abbreviation} ${t2Wins}W</span>
+            </div>
+            <div class="game-list">`;
+
+        games.sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(g => {
+            const t1IsHome = g.home_team.id == team1.id;
+            const t1Score = t1IsHome ? g.home_team_score : g.visitor_team_score;
+            const t2Score = t1IsHome ? g.visitor_team_score : g.home_team_score;
+            const won = t1Score > t2Score;
+            const dateStr = new Date(g.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const loc = t1IsHome ? 'Home' : 'Away';
+            html += `<div class="game-chip ${won ? 'win' : 'loss'}" onclick="showGameDetail(${g.id}, '${team1.abbreviation}', '${team2.abbreviation}')">
+                <span class="score">${t1Score}-${t2Score}</span>
+                <span class="date">${dateStr} (${loc})</span>
+            </div>`;
+        });
+
+        html += `</div></div>`;
+
+        // Team 1 Stats
+        html += renderTeamStats(team1, team2, t1Stats, 'team1');
+
+        // Team 2 Stats
+        html += renderTeamStats(team2, team1, t2Stats, 'team2');
+
+        return html;
+    }
+
+    function renderTeamStats(team, opponent, stats, tableId) {
+        if (stats.length === 0) return '';
+
+        let html = `<div class="stats-section">
+            <h2>${team.full_name} Players vs ${opponent.abbreviation}</h2>
+            <div class="subtitle">Average stats per game in this matchup</div>
+            <div class="tab-row">
+                <button class="tab-btn active" onclick="switchTab('${tableId}', 'basic', this)">Basic</button>
+                <button class="tab-btn" onclick="switchTab('${tableId}', 'shooting', this)">Shooting</button>
+                <button class="tab-btn" onclick="switchTab('${tableId}', 'advanced', this)">Advanced</button>
+            </div>
+            <div class="stats-table-wrap">
+                <table class="stats-table" id="table-${tableId}">
+                    <thead id="thead-${tableId}"></thead>
+                    <tbody id="tbody-${tableId}"></tbody>
+                </table>
+            </div>
+        </div>`;
+
+        // Store stats on window for tab switching
+        window['stats_' + tableId] = stats;
+        setTimeout(() => renderTable(tableId, 'basic'), 0);
+
+        return html;
+    }
+
+    const COLUMNS = {
+        basic: [
+            { key: 'name', label: 'Player', align: 'left' },
+            { key: 'position', label: 'Pos' },
+            { key: 'gp', label: 'GP' },
+            { key: 'min', label: 'MIN' },
+            { key: 'pts', label: 'PTS', highlight: true },
+            { key: 'reb', label: 'REB' },
+            { key: 'ast', label: 'AST' },
+            { key: 'stl', label: 'STL' },
+            { key: 'blk', label: 'BLK' },
+            { key: 'tov', label: 'TOV' },
+            { key: 'plus_minus', label: '+/-' }
+        ],
+        shooting: [
+            { key: 'name', label: 'Player', align: 'left' },
+            { key: 'gp', label: 'GP' },
+            { key: 'pts', label: 'PTS', highlight: true },
+            { key: 'fgm', label: 'FGM' },
+            { key: 'fga', label: 'FGA' },
+            { key: 'fg_pct', label: 'FG%' },
+            { key: 'fg3m', label: '3PM' },
+            { key: 'fg3a', label: '3PA' },
+            { key: 'fg3_pct', label: '3P%' },
+            { key: 'ftm', label: 'FTM' },
+            { key: 'fta', label: 'FTA' },
+            { key: 'ft_pct', label: 'FT%' }
+        ],
+        advanced: [
+            { key: 'name', label: 'Player', align: 'left' },
+            { key: 'gp', label: 'GP' },
+            { key: 'min', label: 'MIN' },
+            { key: 'pts', label: 'PTS', highlight: true },
+            { key: 'reb', label: 'REB' },
+            { key: 'ast', label: 'AST' },
+            { key: 'fg_pct', label: 'FG%' },
+            { key: 'fg3_pct', label: '3P%' },
+            { key: 'ft_pct', label: 'FT%' },
+            { key: 'stl', label: 'STL' },
+            { key: 'blk', label: 'BLK' },
+            { key: 'tov', label: 'TOV' },
+            { key: 'pf', label: 'PF' },
+            { key: 'plus_minus', label: '+/-' }
+        ]
+    };
+
+    let currentSort = {};
+
+    function renderTable(tableId, tab, sortKey = null) {
+        const stats = window['stats_' + tableId];
+        if (!stats) return;
+        const cols = COLUMNS[tab];
+
+        // Handle sorting
+        const sortId = tableId + '_' + tab;
+        if (sortKey) {
+            if (currentSort[sortId] === sortKey) {
+                currentSort[sortId] = null; // toggle off
+            } else {
+                currentSort[sortId] = sortKey;
+            }
+        }
+        const sk = currentSort[sortId];
+
+        let sorted = [...stats];
+        if (sk) {
+            sorted.sort((a, b) => {
+                const av = parseFloat(a[sk]) || 0;
+                const bv = parseFloat(b[sk]) || 0;
+                return bv - av;
+            });
+        }
+
+        // Render header
+        const thead = document.getElementById('thead-' + tableId);
+        thead.innerHTML = '<tr>' + cols.map(c =>
+            `<th class="${sk === c.key ? 'sorted' : ''}" onclick="renderTable('${tableId}','${tab}','${c.key}')">${c.label}</th>`
+        ).join('') + '</tr>';
+
+        // Render body
+        const tbody = document.getElementById('tbody-' + tableId);
+        tbody.innerHTML = sorted.map(p =>
+            '<tr>' + cols.map(c => {
+                const val = p[c.key];
+                const cls = c.highlight ? ' class="highlight"' : '';
+                return `<td${cls}>${val}</td>`;
+            }).join('') + '</tr>'
+        ).join('');
+    }
+
+    function switchTab(tableId, tab, btn) {
+        btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentSort = {};
+        renderTable(tableId, tab);
+    }
+
+    // ---- Game Detail Modal ----
+    async function showGameDetail(gameId, t1Abbr, t2Abbr) {
+        const modal = document.getElementById('gameModal');
+        const title = document.getElementById('modalTitle');
+        const body = document.getElementById('modalBody');
+
+        modal.classList.add('active');
+        title.textContent = 'Loading...';
+        body.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+        try {
+            const stats = await apiFetchAll('/stats', { 'game_ids[]': [String(gameId)] });
+            const game = cachedGameStats[gameId];
+            const dateStr = new Date(game.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            title.textContent = `${game.home_team.abbreviation} ${game.home_team_score} - ${game.visitor_team_score} ${game.visitor_team.abbreviation} | ${dateStr}`;
+
+            // Split by team
+            const homeStats = stats.filter(s => s.team.id === game.home_team.id && s.min && s.min !== '00' && s.min !== '0');
+            const awayStats = stats.filter(s => s.team.id === game.visitor_team.id && s.min && s.min !== '00' && s.min !== '0');
+
+            body.innerHTML = renderGameTable(game.home_team.full_name + ' (Home)', homeStats) +
+                             renderGameTable(game.visitor_team.full_name + ' (Away)', awayStats);
+        } catch (e) {
+            body.innerHTML = `<div class="error-msg">${e.message}</div>`;
+        }
+    }
+
+    function renderGameTable(teamLabel, stats) {
+        stats.sort((a, b) => (b.pts || 0) - (a.pts || 0));
+        let html = `<h4 style="margin: 16px 0 8px;">${teamLabel}</h4>
+        <div class="stats-table-wrap"><table class="stats-table">
+        <thead><tr>
+            <th style="text-align:left">Player</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th>
+            <th>FG</th><th>3P</th><th>FT</th><th>STL</th><th>BLK</th><th>TOV</th><th>+/-</th>
+        </tr></thead><tbody>`;
+
+        stats.forEach(s => {
+            html += `<tr>
+                <td>${s.player.first_name} ${s.player.last_name}</td>
+                <td>${s.min || 0}</td>
+                <td class="highlight">${s.pts || 0}</td>
+                <td>${s.reb || 0}</td>
+                <td>${s.ast || 0}</td>
+                <td>${s.fgm || 0}-${s.fga || 0}</td>
+                <td>${s.fg3m || 0}-${s.fg3a || 0}</td>
+                <td>${s.ftm || 0}-${s.fta || 0}</td>
+                <td>${s.stl || 0}</td>
+                <td>${s.blk || 0}</td>
+                <td>${s.turnover || 0}</td>
+                <td>${s.plus_minus || 0}</td>
+            </tr>`;
+        });
+
+        html += '</tbody></table></div>';
+        return html;
+    }
+
+    function closeModal() {
+        document.getElementById('gameModal').classList.remove('active');
+    }
+
+    // Close modal on overlay click
+    document.getElementById('gameModal').addEventListener('click', function(e) {
+        if (e.target === this) closeModal();
+    });
+
+    // Close modal on Escape
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeModal();
+    });
+
+    // ---- Auto-connect if key saved ----
+    (function init() {
+        const saved = localStorage.getItem('bdl_api_key');
+        if (saved) {
+            document.getElementById('apiKey').value = saved;
+            connectApi();
+        }
+    })();
+</script>
+
+</body>
+</html>
